@@ -39222,10 +39222,13 @@ hk_agx3_fast_direct_draw_bypass(struct hk_cmd_buffer *cmd, struct hk_cs *cs,
     * changes, so that a decline below only has this record to take back. */
    uint8_t *out = *out_p;
    const uint64_t prev_fs_program = hk_agx3_fast_fs_program(cs, fast);
-   uint8_t prev_m5_fs_vdm[AGX_PPP_STATE_LENGTH];
-   memcpy(prev_m5_fs_vdm, cs->m5_ppp_emitted_vdm[AGX_PPP_HAL300_PROGRAM_RECORD],
-          sizeof(prev_m5_fs_vdm));
+   uint8_t prev_m5_fs_vdm[AGX_PPP_STATE_LENGTH] = {0};
    if (unlikely(fs_reads_dirty)) {
+      /* Only HAL300 keeps these words, the others never write them. */
+      if (!fast->is_native_agx3)
+         memcpy(prev_m5_fs_vdm,
+                cs->m5_ppp_emitted_vdm[AGX_PPP_HAL300_PROGRAM_RECORD],
+                sizeof(prev_m5_fs_vdm));
       const enum hk_agx3_bypass_result fs_res =
          hk_agx3_fast_direct_draw_bypass_fs(cmd, cs, fast, dirty_mask,
                                             prev_fs_program, &out);
