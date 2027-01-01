@@ -1196,6 +1196,27 @@ test_m5_fast_direct_draw_dyn_state(void)
       fast->dyn_generation = dyn->generation;
    }
 
+   /* So are all viewports and scissors with rasterizer discard: the last draw
+    * may not have had a valid viewport, and nothing checked it. */
+   f->cs.m5_ppp_emitted.rasterizer_discard = true;
+   for (unsigned i = 0; i < 2; ++i) {
+      dyn->vp.viewports[0].width = i == 0 ? 0 : 64;
+      BITSET_SET(dyn->dirty, i == 0 ? MESA_VK_DYNAMIC_VP_SCISSORS
+                                    : MESA_VK_DYNAMIC_VP_VIEWPORTS);
+      dyn->generation++;
+      before = f->cs.current;
+      const unsigned scissor_size = f->cs.scissor.size;
+      CHECK(!hk_agx3_try_fast_direct_draw_indexed(&f->cmd, 3, 1, 0, 0, 0));
+      CHECK(f->cs.current == before);
+      CHECK(f->cs.scissor.size == scissor_size);
+      CHECK(f->cs.m5_ppp_emitted_valid);
+      vk_dynamic_graphics_state_clear_dirty(dyn);
+      fast->dyn_generation = dyn->generation;
+   }
+   /* Draws that change neither stay on the fast path. */
+   CHECK(hk_agx3_try_fast_direct_draw_indexed(&f->cmd, 3, 1, 0, 0, 0));
+   f->cs.m5_ppp_emitted.rasterizer_discard = false;
+
    free(vs_api);
    free(fs_api);
    wave2_fixture_fini(f);

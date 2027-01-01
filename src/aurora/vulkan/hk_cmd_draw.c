@@ -40091,6 +40091,10 @@ hk_agx3_fast_direct_draw_begin_slow(struct hk_cmd_buffer *cmd, bool indexed,
          m5_vp_changed =
             viewports_dirty ||
             (dyn_moved && BITSET_TEST(dyn->dirty, MESA_VK_DYNAMIC_VP_SCISSORS));
+         /* With rasterizer discard the app may leave the viewports out or
+          * invalid, and hk_flush_ppp_state() did not check them. */
+         if (m5_vp_changed && unlikely(cs->m5_ppp_emitted.rasterizer_discard))
+            return false;
 
          if (indexed && dyn_moved &&
              (BITSET_TEST(dyn->dirty, MESA_VK_DYNAMIC_IA_PRIMITIVE_RESTART_ENABLE) ||
